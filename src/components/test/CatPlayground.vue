@@ -144,7 +144,7 @@ const eyeColor = ref('#6fddc4')
           /></label>
         </fieldset>
         <p v-else class="text-sm text-slate-300">
-          10 chats · mêmes couleurs, poses et vitesses · {{ section === 'svg' ? 'SVG' : 'PIXI' }}
+          50 chats · mêmes couleurs, poses et vitesses · {{ section === 'svg' ? 'SVG' : 'PIXI' }}
         </p>
       </div>
     </template>

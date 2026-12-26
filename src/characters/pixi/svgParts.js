@@ -1,4 +1,5 @@
 import { Container, Matrix, Sprite, Texture } from 'pixi.js'
+import { decodeSvg } from './decodedSvgCache'
 import { createCatArtwork } from '@/characters/catArtwork'
 
 const ns = 'http://www.w3.org/2000/svg'
@@ -22,10 +23,9 @@ export function createTexturePool() {
         pending.set(
           markup,
           (async () => {
-            const image = new Image()
-            image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`
-            await image.decode()
-            const texture = Texture.from(image)
+            const image = await decodeSvg(markup)
+            // Texture ownership stays local even when decoded images are shared.
+            const texture = Texture.from(image, true)
             texture.source.autoGenerateMipmaps = true
             texture.source.style.scaleMode = 'linear'
             if (disposed) {
@@ -85,7 +85,8 @@ export async function loadPixiParts(cat, pool) {
       child.position.y += Number(element.getAttribute('y') || 0)
       group.addChild(child)
     } else if (['g', 'defs'].includes(tag)) {
-      for (const child of element.children) group.addChild(await build(child))
+      const children = await Promise.all([...element.children].map(build))
+      if (children.length) group.addChild(...children)
     } else if (['path', 'ellipse', 'circle', 'rect', 'polygon', 'polyline', 'line'].includes(tag)) {
       const bounds = element.getBBox()
       const style = getComputedStyle(element)

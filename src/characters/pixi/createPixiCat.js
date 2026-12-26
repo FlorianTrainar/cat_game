@@ -16,6 +16,7 @@ export async function createPixiCat(cat, pool, random = Math.random) {
   root.eventMode = 'none'
   const legs = []
   let tailMotion
+  let bodyFacing
   if (cat.animation === 'stand') root.addChild(art.seated)
   else if (cat.animation === 'lying') {
     root.addChild(
@@ -56,7 +57,9 @@ export async function createPixiCat(cat, pool, random = Math.random) {
       placed(`translate(${-walkingTail.x} ${-walkingTail.y}) ${art.tailTransform}`, art.tail),
     )
     body.addChild(placed(`translate(${walkingTail.x} ${walkingTail.y})`, tailMotion))
-    root.addChild(body)
+    bodyFacing = new Container()
+    bodyFacing.addChild(body)
+    root.addChild(bodyFacing)
   }
   const head = new Container()
   head.addChild(art.head)
@@ -79,15 +82,16 @@ export async function createPixiCat(cat, pool, random = Math.random) {
 
   function update(seconds, reducedMotion = false) {
     if (!reducedMotion) elapsed += seconds
+    const animationTime = elapsed + Math.max(0, cat.animationOffset || 0)
     const breath = reducedMotion
       ? 0
-      : (1 - Math.cos(((elapsed * cat.speed) / 4 + 0.1) * Math.PI * 2)) / 2
+      : (1 - Math.cos(((animationTime * cat.speed) / 4 + 0.1) * Math.PI * 2)) / 2
     head.position.y = pivot.y - bounds.height * 0.006 * breath
     head.rotation = reducedMotion ? 0 : (-0.3 + 0.6 * breath) * degrees
     for (const leg of legs) {
       const angle = reducedMotion
         ? 0
-        : -18 * Math.cos((elapsed * cat.speed - leg.phase) * Math.PI * 2) * degrees
+        : -18 * Math.cos((animationTime * cat.speed - leg.phase) * Math.PI * 2) * degrees
       leg.swing.rotation = angle
       leg.footMotion.rotation = -angle
     }
@@ -95,7 +99,7 @@ export async function createPixiCat(cat, pool, random = Math.random) {
       tailMotion.rotation = reducedMotion
         ? 0
         : -walkingTail.amplitude *
-          Math.cos(((elapsed * cat.speed) / walkingTail.duration) * Math.PI * 2) *
+          Math.cos(((animationTime * cat.speed) / walkingTail.duration) * Math.PI * 2) *
           degrees
     if (!reducedMotion && elapsed >= blinkAt) {
       blinkEnd = elapsed + 0.14
@@ -117,5 +121,10 @@ export async function createPixiCat(cat, pool, random = Math.random) {
     for (const pupil of art.eyes.pupils) pupil.position.set(-current.x, current.y)
   }
   update(0)
-  return { root, update }
+  function setFacingLeft(facingLeft) {
+    if (!bodyFacing) return
+    bodyFacing.scale.x = facingLeft ? -1 : 1
+    bodyFacing.position.x = facingLeft ? 850 : 0
+  }
+  return { root, update, setFacingLeft }
 }

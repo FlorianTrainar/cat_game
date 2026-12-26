@@ -21,6 +21,7 @@ const props = defineProps({
   furColor: { type: String, default: '#ff9955' },
   innerEarColor: { type: String, default: '#ffaaaa' },
   eyeColor: { type: String, default: '#6fddc4' },
+  facingLeft: { type: Boolean, default: false },
   staring: { type: Boolean, default: false },
   gazeDirection: {
     type: String,
@@ -28,6 +29,7 @@ const props = defineProps({
     validator: (value) => catGazeDirections.some((item) => item.key === value),
   },
   speed: { type: Number, default: 1 },
+  animationOffset: { type: Number, default: 0 },
   label: { type: String, default: 'Chat animé' },
 })
 const blinking = useCharacterBlink()
@@ -42,6 +44,7 @@ const { hip, ankle } = walkingJoints
 const backPaws = walkingPaws.filter((paw) => paw.layer === 'back')
 const frontPaws = walkingPaws.filter((paw) => paw.layer === 'front')
 const appearance = computed(() => ({
+  '--cat-animation-offset': `${-Math.max(0, props.animationOffset)}s`,
   '--cat-look-x': `${gaze.value.x}px`,
   '--cat-look-y': `${gaze.value.y}px`,
   '--cat-eye-open': blinking.value ? 'none' : 'inline',
@@ -67,43 +70,54 @@ const appearance = computed(() => ({
   >
     <defs v-html="definitions" />
     <use v-if="animation === 'stand'" :href="part('seated')" />
-    <g v-else-if="animation === 'walk'" :transform="sideTransform">
-      <g
-        v-for="paw in backPaws"
-        :key="paw.key"
-        :transform="`translate(${paw.x} ${paw.y}) scale(${paw.scale})`"
-        opacity="0.75"
-      >
-        <g class="cat-paw" :style="{ '--paw-delay': `calc(var(--walk-duration) * ${paw.phase})` }">
-          <use :href="part('leg')" :transform="`translate(${-hip.x} ${-hip.y})`" />
-          <g :transform="`translate(${ankle.x - hip.x} ${ankle.y - hip.y})`">
-            <g class="cat-foot">
-              <use :href="part('foot')" :transform="`translate(${-ankle.x} ${-ankle.y})`" />
+    <g
+      v-else-if="animation === 'walk'"
+      :transform="facingLeft ? 'translate(850 0) scale(-1 1)' : undefined"
+    >
+      <g :transform="sideTransform">
+        <g
+          v-for="paw in backPaws"
+          :key="paw.key"
+          :transform="`translate(${paw.x} ${paw.y}) scale(${paw.scale})`"
+          opacity="0.75"
+        >
+          <g
+            class="cat-paw"
+            :style="{ '--paw-delay': `calc(var(--walk-duration) * ${paw.phase})` }"
+          >
+            <use :href="part('leg')" :transform="`translate(${-hip.x} ${-hip.y})`" />
+            <g :transform="`translate(${ankle.x - hip.x} ${ankle.y - hip.y})`">
+              <g class="cat-foot">
+                <use :href="part('foot')" :transform="`translate(${-ankle.x} ${-ankle.y})`" />
+              </g>
             </g>
           </g>
         </g>
-      </g>
-      <use :href="part('belly')" />
-      <g
-        v-for="paw in frontPaws"
-        :key="paw.key"
-        :transform="`translate(${paw.x} ${paw.y}) scale(${paw.scale})`"
-      >
-        <g class="cat-paw" :style="{ '--paw-delay': `calc(var(--walk-duration) * ${paw.phase})` }">
-          <use :href="part('leg')" :transform="`translate(${-hip.x} ${-hip.y})`" />
-          <g :transform="`translate(${ankle.x - hip.x} ${ankle.y - hip.y})`">
-            <g class="cat-foot">
-              <use :href="part('foot')" :transform="`translate(${-ankle.x} ${-ankle.y})`" />
+        <use :href="part('belly')" />
+        <g
+          v-for="paw in frontPaws"
+          :key="paw.key"
+          :transform="`translate(${paw.x} ${paw.y}) scale(${paw.scale})`"
+        >
+          <g
+            class="cat-paw"
+            :style="{ '--paw-delay': `calc(var(--walk-duration) * ${paw.phase})` }"
+          >
+            <use :href="part('leg')" :transform="`translate(${-hip.x} ${-hip.y})`" />
+            <g :transform="`translate(${ankle.x - hip.x} ${ankle.y - hip.y})`">
+              <g class="cat-foot">
+                <use :href="part('foot')" :transform="`translate(${-ankle.x} ${-ankle.y})`" />
+              </g>
             </g>
           </g>
         </g>
-      </g>
-      <g :transform="`translate(${walkingTail.x} ${walkingTail.y})`">
-        <g class="cat-tail">
-          <use
-            :href="part('tail')"
-            :transform="`translate(${-walkingTail.x} ${-walkingTail.y}) ${tailTransform}`"
-          />
+        <g :transform="`translate(${walkingTail.x} ${walkingTail.y})`">
+          <g class="cat-tail">
+            <use
+              :href="part('tail')"
+              :transform="`translate(${-walkingTail.x} ${-walkingTail.y}) ${tailTransform}`"
+            />
+          </g>
         </g>
       </g>
     </g>
@@ -131,21 +145,22 @@ const appearance = computed(() => ({
   transform-box: fill-box;
   transform-origin: center bottom;
   animation: cat-breathe var(--breath-duration) ease-in-out infinite;
-  animation-delay: calc(var(--breath-duration) * -0.1);
+  animation-delay: calc(var(--breath-duration) * -0.1 + var(--cat-animation-offset));
 }
 .cat-paw {
   transform-origin: 0 0;
   animation: cat-walk var(--walk-duration) ease-in-out infinite;
-  animation-delay: var(--paw-delay);
+  animation-delay: calc(var(--paw-delay) + var(--cat-animation-offset));
 }
 .cat-tail {
   transform-origin: 0 0;
   animation: cat-tail-sway var(--tail-duration) ease-in-out infinite;
+  animation-delay: var(--cat-animation-offset);
 }
 .cat-foot {
   transform-origin: 0 0;
   animation: cat-foot-compensate var(--walk-duration) ease-in-out infinite;
-  animation-delay: var(--paw-delay);
+  animation-delay: calc(var(--paw-delay) + var(--cat-animation-offset));
 }
 @keyframes cat-tail-sway {
   0%,

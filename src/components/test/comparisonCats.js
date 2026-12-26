@@ -10,24 +10,56 @@ const palettes = [
   '#a8b5a0',
   '#dfad82',
 ]
-export const comparisonCats = palettes.map((furColor, index) => ({
+// Keep one population for both renderers, including random placement and phase.
+export const comparisonCats = Array.from({ length: 50 }, (_, index) => ({
   id: `specimen-${index + 1}`,
-  furColor,
+  furColor: palettes[index % palettes.length],
   innerEarColor: index % 2 ? '#e5a5b4' : '#ffaaaa',
   eyeColor: ['#6fddc4', '#d4ac58', '#83b9e8'][index % 3],
   animation: ['stand', 'walk', 'lying'][index % 3],
-  speed: [1, 0.85, 1.15][index % 3],
+  speed: 0.8 + Math.random() * 0.4,
+  animationOffset: Math.random() * 12,
+  travelPhase: Math.random() * 2,
+  travelDuration: 8 + Math.random() * 6,
+  lane: Math.floor(index / 10),
+  slot: index % 10,
+  jitter: (Math.random() - 0.5) * 0.45,
 }))
 
+export const comparisonGround = { stand: 970, walk: 980, lying: 860 }
+
 export function comparisonLayout(width, height) {
-  const columns = width > height ? 5 : 2
-  const rows = Math.ceil(comparisonCats.length / columns)
-  const gap = 8
-  return {
-    columns,
-    rows,
-    gap,
-    cellWidth: (width - gap * (columns - 1)) / columns,
-    cellHeight: (height - gap * (rows - 1)) / rows,
-  }
+  const lines = Array.from({ length: 5 }, (_, lane) => ({
+    y: height * (0.44 + lane * 0.125),
+    depth: 0.72 + lane * 0.07,
+  }))
+  const baseSize = Math.min(width * 2, height * 2) / 10
+  const placements = comparisonCats.map((cat) => {
+    const line = lines[cat.lane]
+    const size = baseSize * line.depth
+    const x = width * (0.12 + ((cat.slot + cat.jitter) / 9) * 0.76)
+    const scale = size / 850
+    return {
+      x,
+      y: line.y,
+      size,
+      scale,
+      left: x - size / 2,
+      top: line.y - (comparisonGround[cat.animation] - 200) * scale,
+      // All cats on a farther line render before any cat on a nearer line.
+      z: cat.lane * 10 + cat.slot,
+    }
+  })
+  return { lines, placements }
+}
+
+// A triangle wave gives continuous back-and-forth motion, with no teleport at edges.
+export function comparisonMotion(cat, placement, width, elapsed) {
+  if (cat.animation !== 'walk') return { left: placement.left, facingLeft: false }
+  const phase = (elapsed / cat.travelDuration + cat.travelPhase) % 2
+  const facingLeft = phase >= 1
+  const progress = facingLeft ? 2 - phase : phase
+  const margin = placement.size / 2
+  const x = margin + progress * Math.max(0, width - margin * 2)
+  return { left: x - placement.size / 2, facingLeft }
 }

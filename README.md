@@ -110,12 +110,15 @@ dans Test → Animation → Mouvement.
 ## Comparaison SVG / PIXI
 
 La page Test propose deux catégories supplémentaires, SVG et PIXI. Chacune affiche
-les dix mêmes spécimens définis dans `src/components/test/comparisonCats.js` :
+les cinquante mêmes spécimens définis dans `src/components/test/comparisonCats.js` :
 palettes variées, poses stand/walk/lying et vitesses différentes. Les regards
 et clignements restent aléatoires et ne sont pas synchronisés entre les moteurs.
-La grille passe de deux à cinq colonnes selon les dimensions disponibles.
+Les chats se chevauchent sur cinq lignes de sol. Les lignes hautes sont dessinées
+derrière les lignes basses, avec une légère réduction de taille en profondeur.
+Le placement, la vitesse et le décalage initial de chaque individu sont partagés
+entre les deux moteurs et conservés lors des changements d’onglet.
 
-- `SvgCatComparison.vue` utilise dix composants `CatCharacter`.
+- `SvgCatComparison.vue` utilise cinquante composants `CatCharacter`.
 - `PixiCatComparison.vue` charge PixiJS à la demande et affiche les chats en WebGL.
 - `src/characters/pixi/svgParts.js` convertit les formes du SVG en textures
   partagées lorsqu’elles sont identiques, en conservant les groupes et clones.
@@ -123,12 +126,26 @@ La grille passe de deux à cinq colonnes selon les dimensions disponibles.
   avec compensation des pieds, respiration, queue, clignement et regard.
 
 Un seul moteur est monté à la fois. Quitter PIXI arrête la boucle de rendu et
-libère le canvas et ses textures. La préparation des textures est refaite au
-prochain montage ; elle ne doit pas être confondue avec le coût des animations.
+libère le canvas et ses textures. Les textures GPU sont recréées au prochain montage, en réutilisant les images
+décodées encore en cache ; cette préparation ne doit pas être confondue avec
+le coût des animations.
 Le rendu est suspendu quand la page est masquée et respecte la préférence de
-réduction des animations. La résolution du canvas est limitée à deux fois sa
-taille CSS pour contenir le coût sur les écrans très denses.
+réduction des animations. La résolution du canvas suit la densité réelle de l’écran, notamment sur iPhone
+Retina. Les images SVG décodées sont conservées dans un cache limité à environ
+16 Mio et 128 entrées ; les textures GPU restent propres à chaque scène.
 
 Cette scène permet une première comparaison visuelle ; elle ne constitue pas
 encore une mesure de performances sur iPhone. Les animations CSS SVG et les
 courbes JavaScript PIXI sont proches mais ne sont pas strictement identiques.
+
+Le composant SVG accepte aussi `animationOffset` (secondes, zéro par défaut) :
+un délai négatif avance les animations de marche, queue et respiration sans
+attendre au démarrage. PIXI applique le même décalage à son horloge de mouvement,
+sans avancer les temporisateurs du regard et du clignement.
+
+Dans les scènes de comparaison, les chats sont réduits à un dixième de leur
+taille initiale. Les marcheurs parcourent leur ligne de sol dans les deux sens,
+avec des durées et positions de départ individuelles. Le calcul du trajet est
+partagé entre SVG et PIXI (`comparisonMotion`). Le retournement inverse seulement
+le groupe du corps autour de l’axe x=425 ; la tête reste de face. Le composant
+SVG expose `facingLeft` pour réutiliser cette orientation ailleurs.
